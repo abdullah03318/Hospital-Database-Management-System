@@ -1,0 +1,475 @@
+create database if not exists project_shari;
+-- Create Users Table
+CREATE TABLE IF NOT EXISTS Users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    role ENUM('Admin', 'Physician', 'Nurse') NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_login DATETIME
+);
+
+-- Create Physicians Table
+CREATE TABLE IF NOT EXISTS Physicians (
+    employee_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    position VARCHAR(100) NOT NULL,
+    ssn VARCHAR(20) NOT NULL UNIQUE
+);
+
+-- Create Departments Table
+CREATE TABLE IF NOT EXISTS Departments (
+    department_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    head INT NULL,
+    FOREIGN KEY (head) REFERENCES Physicians(employee_id) ON DELETE SET NULL
+);
+
+-- Create Affiliated_With Table
+CREATE TABLE IF NOT EXISTS Affiliated_With (
+    physician INT NOT NULL,
+    department INT NOT NULL,
+    primary_affiliation BOOLEAN NOT NULL,
+    PRIMARY KEY (physician, department),
+    FOREIGN KEY (physician) REFERENCES Physicians(employee_id) ON DELETE CASCADE,
+    FOREIGN KEY (department) REFERENCES Departments(department_id) ON DELETE CASCADE
+);
+
+-- Create Patients Table
+CREATE TABLE IF NOT EXISTS Patients (
+    ssn VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    address TEXT NOT NULL,
+    phone VARCHAR(20) NOT NULL,
+    insurance_id VARCHAR(20) NOT NULL,
+    pcp INT NULL,
+    FOREIGN KEY (pcp) REFERENCES Physicians(employee_id) ON DELETE SET NULL
+);
+
+-- Create Nurses Table
+CREATE TABLE IF NOT EXISTS Nurses (
+    employee_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    position VARCHAR(100) NOT NULL,
+    registered BOOLEAN NOT NULL,
+    ssn VARCHAR(20) NOT NULL UNIQUE
+);
+
+-- Create Appointments Table
+CREATE TABLE IF NOT EXISTS Appointments (
+    appointment_id INT AUTO_INCREMENT PRIMARY KEY,
+    patient VARCHAR(20) NOT NULL,
+    prep_nurse INT NULL,
+    physician INT NOT NULL,
+    start DATETIME NOT NULL,
+    end DATETIME NOT NULL,
+    examination_room VARCHAR(50) NOT NULL,
+    FOREIGN KEY (patient) REFERENCES Patients(ssn) ON DELETE CASCADE,
+    FOREIGN KEY (prep_nurse) REFERENCES Nurses(employee_id) ON DELETE SET NULL,
+    FOREIGN KEY (physician) REFERENCES Physicians(employee_id) ON DELETE CASCADE
+);
+
+-- Create Processes Table
+CREATE TABLE IF NOT EXISTS Processes (
+    code INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    cost DECIMAL(10, 2) NOT NULL
+);
+
+-- Create Trained_In Table
+CREATE TABLE IF NOT EXISTS Trained_In (
+    physician INT NOT NULL,
+    treatment INT NOT NULL,
+    certification_date DATETIME NOT NULL,
+    certification_expires DATETIME NOT NULL,
+    PRIMARY KEY (physician, treatment),
+    FOREIGN KEY (physician) REFERENCES Physicians(employee_id) ON DELETE CASCADE,
+    FOREIGN KEY (treatment) REFERENCES Processes(code) ON DELETE CASCADE
+);
+
+-- Create Medication Table
+CREATE TABLE IF NOT EXISTS Medication (
+    code INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    brand VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL
+);
+
+-- Create Prescribes Table
+CREATE TABLE IF NOT EXISTS Prescribes (
+    physician INT NOT NULL,
+    patient VARCHAR(20) NOT NULL,
+    medication INT NOT NULL,
+    date DATETIME NOT NULL,
+    appointment INT NULL,
+    dose TEXT NOT NULL,
+    PRIMARY KEY (physician, patient, medication, date),
+    FOREIGN KEY (physician) REFERENCES Physicians(employee_id) ON DELETE CASCADE,
+    FOREIGN KEY (patient) REFERENCES Patients(ssn) ON DELETE CASCADE,
+    FOREIGN KEY (medication) REFERENCES Medication(code) ON DELETE CASCADE,
+    FOREIGN KEY (appointment) REFERENCES Appointments(appointment_id) ON DELETE SET NULL
+);
+
+-- Create Blocks Table
+CREATE TABLE IF NOT EXISTS Blocks (
+    floor INT NOT NULL,
+    code INT NOT NULL,
+    PRIMARY KEY (floor, code)
+);
+
+-- Create Rooms Table
+CREATE TABLE IF NOT EXISTS Rooms (
+    number INT PRIMARY KEY,
+    type VARCHAR(50) NOT NULL,
+    block_floor INT NOT NULL,
+    block_code INT NOT NULL,
+    unavailable BOOLEAN NOT NULL,
+    FOREIGN KEY (block_floor, block_code) REFERENCES Blocks(floor, code) ON DELETE CASCADE
+);
+
+-- Create On_Call Table
+CREATE TABLE IF NOT EXISTS On_Call (
+    nurse INT NOT NULL,
+    block_floor INT NOT NULL,
+    block_code INT NOT NULL,
+    start DATETIME NOT NULL,
+    end DATETIME NOT NULL,
+    PRIMARY KEY (nurse, block_floor, block_code, start, end),
+    FOREIGN KEY (nurse) REFERENCES Nurses(employee_id) ON DELETE CASCADE,
+    FOREIGN KEY (block_floor, block_code) REFERENCES Blocks(floor, code) ON DELETE CASCADE
+);
+
+-- Create Stays Table
+CREATE TABLE IF NOT EXISTS Stays (
+    stay_id INT AUTO_INCREMENT PRIMARY KEY,
+    patient VARCHAR(20) NOT NULL,
+    room INT NOT NULL,
+    start DATETIME NOT NULL,
+    end DATETIME NOT NULL,
+    FOREIGN KEY (patient) REFERENCES Patients(ssn) ON DELETE CASCADE,
+    FOREIGN KEY (room) REFERENCES Rooms(number) ON DELETE CASCADE
+);
+
+-- Create Undergoes Table
+CREATE TABLE IF NOT EXISTS Undergoes (
+    patient VARCHAR(20) NOT NULL,
+    process INT NOT NULL,
+    stay INT NOT NULL,
+    date DATETIME NOT NULL,
+    physician INT NOT NULL,
+    assisting_nurse INT NULL,
+    PRIMARY KEY (patient, process, stay, date),
+    FOREIGN KEY (patient) REFERENCES Patients(ssn) ON DELETE CASCADE,
+    FOREIGN KEY (process) REFERENCES Processes(code) ON DELETE CASCADE,
+    FOREIGN KEY (stay) REFERENCES Stays(stay_id) ON DELETE CASCADE,
+    FOREIGN KEY (physician) REFERENCES Physicians(employee_id) ON DELETE CASCADE,
+    FOREIGN KEY (assisting_nurse) REFERENCES Nurses(employee_id) ON DELETE SET NULL
+);
+ 
+
+ALTER TABLE users 
+ADD COLUMN failed_attempts INT DEFAULT 0,
+ADD COLUMN last_failed_attempt TIMESTAMP;
+
+-- Insert into Physicians table
+INSERT INTO Physicians (employee_id, name, position, ssn)
+VALUES
+(4, 'Dr. Michael Lee', 'Dermatologist', '111-22-3333'),
+(5, 'Dr. Sarah Williams', 'Pediatrician', '444-55-6666'),
+(6, 'Dr. Daniel Kim', 'Orthopedic Surgeon', '777-88-9999'),
+(7, 'Dr. Laura Green', 'Cardiologist', '888-99-0000'),
+(8, 'Dr. James White', 'Neurologist', '222-33-4444'),
+(9, 'Dr. Elizabeth Black', 'Gynecologist', '333-44-5555'),
+(10, 'Dr. Noah Smith', 'Allergist', '555-66-7777'),
+(11, 'Dr. Olivia Brown', 'Pulmonologist', '666-77-8888'),
+(12, 'Dr. Liam Jones', 'Urologist', '777-88-9990'),
+(13, 'Dr. Emma Davis', 'Psychiatrist', '888-99-0001'),
+(14, 'Dr. Mason Wilson', 'Endocrinologist', '999-00-1111'),
+(15, 'Dr. Mia Johnson', 'Hematologist', '000-11-2222'),
+(16, 'Dr. Lucas Garcia', 'Ophthalmologist', '111-22-3334'),
+(17, 'Dr. Sophia Martinez', 'Rheumatologist', '222-33-4445'),
+(18, 'Dr. Isabella Hernandez', 'Surgeon', '333-44-5556'),
+(19, 'Dr. Ethan Lopez', 'Oncologist', '444-55-6667'),
+(20, 'Dr. Amelia Clark', 'Nephrologist', '555-66-7778'),
+(21, 'Dr. Aiden Gonzalez', 'Immunologist', '666-77-8889'),
+(22, 'Dr. Emily Turner', 'Gastroenterologist', '777-99-8888'),
+(23, 'Dr. William Adams', 'ENT Specialist', '888-00-9999');
+
+
+-- Insert into Departments table
+INSERT INTO Departments (department_id, name, head)
+VALUES
+(4, 'Dermatology', 4),
+(5, 'Pediatrics', 5),
+(6, 'Orthopedics', 6),
+(7, 'Cardiology', 7),
+(8, 'Neurology', 8),
+(9, 'Obstetrics and Gynecology', 9),
+(10, 'Allergy and Immunology', 10),
+(11, 'Pulmonology', 11),
+(12, 'Urology', 12),
+(13, 'Psychiatry', 13),
+(14, 'Endocrinology', 14),
+(15, 'Hematology', 15),
+(16, 'Ophthalmology', 16),
+(17, 'Rheumatology', 17),
+(18, 'Surgery', 18),
+(19, 'Oncology', 19),
+(20, 'Nephrology', 20),
+(21, 'Immunology', 21),
+(22, 'Gastroenterology', 22),
+(23, 'ENT', 23);
+
+-- Insert into Affiliated_With table
+INSERT INTO Affiliated_With (physician, department, primary_affiliation)
+VALUES
+(4, 4, TRUE),   -- Dr. Michael Lee is primarily affiliated with Dermatology
+(5, 5, TRUE),   -- Dr. Sarah Williams is primarily affiliated with Pediatrics
+(6, 6, TRUE),   -- Dr. Daniel Kim is primarily affiliated with Orthopedics
+(7, 7, TRUE),   -- Dr. Laura Green is primarily affiliated with Cardiology
+(8, 8, TRUE),   -- Dr. James White is primarily affiliated with Neurology
+(9, 9, TRUE),   -- Dr. Elizabeth Black is primarily affiliated with Obstetrics and Gynecology
+(10, 10, TRUE),
+(11, 11, TRUE),
+(12, 12, TRUE),
+(13, 13, TRUE),
+(14, 14, TRUE),
+(15, 15, TRUE),
+(16, 16, TRUE),
+(17, 17, TRUE),
+(18, 18, TRUE),
+(19, 19, TRUE),
+(20, 20, TRUE),
+(21, 21, TRUE),
+(22, 22, TRUE), -- Dr. Emily Turner with Gastroenterology
+(23, 23, TRUE); -- Dr. William Adams with ENT
+ 
+INSERT INTO Patients (ssn, name, address, phone, insurance_id, pcp)
+VALUES
+('111-22-3333', 'David Wilson', '101 Maple St, Springfield', '555-4444', 'INS-004', 4),
+('444-55-6666', 'Eve Adams', '202 Oak St, Springfield', '555-5555', 'INS-005', 5),
+('777-88-9999', 'Frank Harris', '303 Birch St, Springfield', '555-6666', 'INS-006', 6),
+('888-99-0000', 'Grace Moore', '404 Pine St, Springfield', '555-7777', 'INS-007', 7),
+('222-33-4444', 'Helen Scott', '505 Cedar St, Springfield', '555-8888', 'INS-008', 8),
+('333-44-5555', 'Ivy Thompson', '606 Elm St, Springfield', '555-9999', 'INS-009', 9),
+('111-00-1111', 'Liam Taylor', '707 Maple St, Springfield', '555-1010', 'INS-010', 10),
+('222-11-2222', 'Sophia Clark', '808 Oak St, Springfield', '555-2020', 'INS-011', 11),
+('333-22-3333', 'James Wilson', '909 Birch St, Springfield', '555-3030', 'INS-012', 12),
+('444-33-4444', 'Ella Baker', '1010 Pine St, Springfield', '555-4040', 'INS-013', 13),
+('555-44-5555', 'Henry Adams', '1111 Cedar St, Springfield', '555-5050', 'INS-014', 14),
+('555-00-1111', 'Nora Hill', '1920 Oak St, Springfield', '555-0404', 'INS-022', 22),
+('444-11-2222', 'Sophia Bennett', '2021 Birch St, Springfield', '555-0505', 'INS-023', 23);
+
+
+-- Insert into Nurses table
+INSERT INTO Nurses (employee_id, name, position, registered, ssn)
+VALUES
+(4, 'Nurse Daniel', 'Surgical Nurse', TRUE, '111-22-3333'),
+(5, 'Nurse Ellie', 'ICU Nurse', TRUE, '444-55-6666'),
+(6, 'Nurse Fiona', 'Emergency Nurse', TRUE, '777-88-9999'),
+(7, 'Nurse George', 'Cardiac Nurse', TRUE, '888-99-0000'),
+(8, 'Nurse Hannah', 'Pediatric Nurse', TRUE, '222-33-4444'),
+(9, 'Nurse Iris', 'Surgical Nurse', TRUE, '333-44-5555'),
+(10, 'Nurse Jason', 'General Nurse', TRUE, '999-88-7777'),
+(11, 'Nurse Julia', 'Surgical Nurse', TRUE, '888-77-6666'),
+(12, 'Nurse Brian', 'ICU Nurse', TRUE, '777-66-5555'),
+(13, 'Nurse Maria', 'Pediatric Nurse', TRUE, '666-55-4444'),
+(14, 'Nurse Thomas', 'Emergency Nurse', TRUE, '555-44-3333'),
+(15, 'Nurse Zoe', 'Cardiac Nurse', TRUE, '444-33-2222'),
+(16, 'Nurse Oliver', 'Orthopedic Nurse', TRUE, '333-22-1111'),
+(17, 'Nurse Chloe', 'ICU Nurse', TRUE, '222-11-0000'),
+(18, 'Nurse Adam', 'Surgical Nurse', TRUE, '111-00-9999'),
+(19, 'Nurse Rachel', 'General Nurse', TRUE, '000-99-8888'),
+(20, 'Nurse Alex', 'Neonatal Nurse', TRUE, '999-88-7776'),
+(21, 'Nurse Sophie', 'General Nurse', TRUE, '888-77-6665'),
+(22, 'Nurse Nathan', 'Gastroenterology Nurse', TRUE, '555-00-1111'),
+(23, 'Nurse Olivia', 'ENT Nurse', TRUE, '444-11-2222');
+
+INSERT INTO Appointments (appointment_id, patient, prep_nurse, physician, start, end, examination_room)
+VALUES
+(4, '111-22-3333', 4, 4, '2024-12-16 09:00:00', '2024-12-16 10:00:00', 'Room 104'),
+(5, '444-55-6666', 5, 5, '2024-12-16 10:30:00', '2024-12-16 11:30:00', 'Room 105'),
+(6, '777-88-9999', 6, 6, '2024-12-16 12:00:00', '2024-12-16 13:00:00', 'Room 106'),
+(7, '888-99-0000', 7, 7, '2024-12-16 13:30:00', '2024-12-16 14:30:00', 'Room 107'),
+(8, '222-33-4444', 8, 8, '2024-12-16 15:00:00', '2024-12-16 16:00:00', 'Room 108'),
+(9, '333-44-5555', 9, 9, '2024-12-16 16:30:00', '2024-12-16 17:30:00', 'Room 109'),
+(10, '111-00-1111', 10, 10, '2024-12-18 09:00:00', '2024-12-18 09:30:00', 'Room 210'),
+(11, '222-11-2222', 11, 11, '2024-12-19 10:00:00', '2024-12-19 10:30:00', 'Room 211'),
+(12, '333-22-3333', 12, 12, '2024-12-20 11:00:00', '2024-12-20 11:30:00', 'Room 212'),
+(13, '444-33-4444', 13, 13, '2024-12-21 12:00:00', '2024-12-21 12:30:00', 'Room 213'),
+(14, '555-44-5555', 14, 14, '2024-12-22 13:00:00', '2024-12-22 13:30:00', 'Room 214'),
+(22, '555-00-1111', 22, 22, '2024-12-22 10:00:00', '2024-12-22 11:00:00', 'Room 110'),
+(23, '444-11-2222', 23, 23, '2024-12-23 11:30:00', '2024-12-23 12:30:00', 'Room 111');
+
+-- Insert into Processes table
+INSERT INTO Processes (code, name, cost)
+VALUES
+(104, 'Skin Cancer Surgery', 15000.00),
+(105, 'Childbirth Delivery', 12000.00),
+(106, 'Joint Surgery', 20000.00),
+(107, 'Angioplasty', 25000.00),
+(108, 'Seizure Treatment', 18000.00),
+(109, 'Cervical Surgery', 22000.00),
+(110, 'Thyroidectomy', 18000.00),
+(111, 'Cognitive Behavioral Therapy', 5000.00),
+(112, 'Arthritis Management', 8000.00),
+(113, 'Lung Function Test', 6000.00),
+(114, 'Dialysis', 25000.00),
+(115, 'Prostate Biopsy', 12000.00),
+(116, 'Blood Transfusion', 4000.00),
+(117, 'Allergy Testing', 2000.00),
+(118, 'Cataract Surgery', 15000.00),
+(119, 'Chemotherapy', 35000.00),
+(120, 'Biopsy', 5000.00),
+(121, 'MRI Scan', 7000.00);
+
+-- Insert into Trained_In table
+INSERT INTO Trained_In (physician, treatment, certification_date, certification_expires)
+VALUES
+(4, 104, '2024-06-01', '2027-06-01'),
+(5, 105, '2024-05-15', '2027-05-15'),
+(6, 106, '2024-04-10', '2027-04-10'),
+(7, 107, '2024-07-01', '2027-07-01'),
+(8, 108, '2024-03-05', '2027-03-05'),
+(9, 109, '2024-02-10', '2027-02-10'),
+(10, 110, '2024-12-01', '2027-12-01'),
+(11, 111, '2024-11-15', '2027-11-15'),
+(12, 112, '2024-10-10', '2027-10-10'),
+(13, 113, '2024-09-20', '2027-09-20'),
+(14, 114, '2024-08-25', '2027-08-25'),
+(15, 115, '2024-07-30', '2027-07-30'),
+(16, 116, '2024-06-10', '2027-06-10'),
+(17, 117, '2024-05-05', '2027-05-05'),
+(18, 118, '2024-04-15', '2027-04-15'),
+(19, 119, '2024-03-01', '2027-03-01'),
+(20, 120, '2024-02-10', '2027-02-10'),
+(21, 121, '2024-01-25', '2027-01-25'),
+(22, 110, '2024-01-01', '2027-01-01'),
+(23, 111, '2024-02-01', '2027-02-01');
+
+
+-- Insert into Medication table
+INSERT INTO Medication (code, name, brand, description)
+VALUES
+(4, 'Losartan', 'Cozaar', 'Angiotensin II receptor antagonist for high blood pressure'),
+(5, 'Amoxicillin', 'Amoxil', 'Antibiotic for bacterial infections'),
+(6, 'Lisinopril', 'Prinivil', 'ACE inhibitor for hypertension'),
+(7, 'Clonazepam', 'Klonopin', 'Anticonvulsant medication'),
+(8, 'Prednisone', 'Rayos', 'Corticosteroid for inflammation'),
+(9, 'Methylprednisolone', 'Medrol', 'Corticosteroid for immune system disorders'),
+(10, 'Metformin', 'Glucophage', 'Medication for type 2 diabetes'),
+(11, 'Alprazolam', 'Xanax', 'Medication for anxiety disorders'),
+(12, 'Methotrexate', 'Trexall', 'Treatment for arthritis and psoriasis'),
+(13, 'Albuterol', 'Ventolin', 'Bronchodilator for asthma'),
+(14, 'Epoetin Alfa', 'Epogen', 'Treatment for anemia'),
+(15, 'Tamsulosin', 'Flomax', 'Treatment for enlarged prostate'),
+(16, 'Warfarin', 'Coumadin', 'Blood thinner to prevent clotting'),
+(17, 'Diphenhydramine', 'Benadryl', 'Antihistamine for allergies'),
+(18, 'Latanoprost', 'Xalatan', 'Treatment for glaucoma'),
+(19, 'Cisplatin', 'Platinol', 'Chemotherapy drug'),
+(20, 'Lidocaine', 'Xylocaine', 'Local anesthetic'),
+(21, 'Gadolinium', 'Omniscan', 'MRI contrast agent'),
+(22, 'Omeprazole', 'Prilosec', 'Proton pump inhibitor for acid reflux'),
+(23, 'Fluticasone', 'Flonase', 'Nasal spray for allergies and sinus inflammation');
+
+ -- iNSERT INTO presribes table
+INSERT INTO Prescribes (physician, patient, medication, date, appointment, dose)
+VALUES
+(4, '111-22-3333', 4, '2024-12-10', 4, '1 tablet daily'),
+(5, '444-55-6666', 5, '2024-12-12', 5, '2 tablets daily'),
+(6, '777-88-9999', 6, '2024-12-14', 6, '1 tablet daily'),
+(7, '888-99-0000', 7, '2024-12-15', 7, '1 tablet twice a day'),
+(8, '222-33-4444', 8, '2024-12-16', 8, '1 tablet daily'),
+(9, '333-44-5555', 9, '2024-12-17', 9, '1 tablet twice a day'),
+(10, '111-00-1111', 10, '2024-12-10', 10, '1 tablet daily'),
+(11, '222-11-2222', 11, '2024-12-11', 11, '1 tablet twice a day'),
+(12, '333-22-3333', 12, '2024-12-12', 12, '2 tablets weekly'),
+(13, '444-33-4444', 13, '2024-12-13', 13, '1 inhalation daily'),
+(14, '555-44-5555', 14, '2024-12-14', 14, '1 injection monthly'),
+(22, '555-00-1111', 22, '2024-12-22', 22, '1 capsule daily'),
+(23, '444-11-2222', 23, '2024-12-23', 23, '1 spray in each nostril twice daily');
+
+-- Insert into Blocks table
+INSERT INTO Blocks (floor, code)
+VALUES
+(4, 104),
+(5, 105),
+(6, 106),
+(7, 107),
+(8, 108),
+(9, 109),
+(10, 110),
+(11, 111),
+(12, 112),
+(13, 113),
+(14, 114),
+(15, 115),
+(16, 116),
+(17, 117),
+(18, 118),
+(19, 119),
+(20, 120),
+(21, 121),
+(22, 122),
+(23, 123);
+
+-- Insert into Rooms table 
+INSERT INTO Rooms (number, type, block_floor, block_code, unavailable)
+VALUES
+(104, 'Surgical', 4, 104, FALSE),
+(105, 'ICU', 5, 105, FALSE),
+(106, 'General', 6, 106, TRUE),  -- Room 106 is unavailable
+(107, 'ICU', 7, 107, FALSE),
+(108, 'Surgical', 8, 108, FALSE),
+(109, 'General', 9, 109, TRUE),  -- Room 109 is unavailable
+(210, 'Endocrinology', 10, 110, FALSE),
+(211, 'Psychiatry', 11, 111, FALSE),
+(212, 'Rheumatology', 12, 112, FALSE),
+(213, 'Pulmonology', 13, 113, FALSE),
+(214, 'Nephrology', 14, 114, FALSE),
+(215, 'Urology', 15, 115, FALSE);
+
+
+INSERT INTO On_Call (nurse, block_floor, block_code, start, end)
+VALUES
+(4, 4, 104, '2024-12-16 00:00:00', '2024-12-16 08:01:00'),
+(5, 5, 105, '2024-12-17 08:01:00', '2024-12-17 16:01:00'),
+(6, 6, 106, '2024-12-18 16:01:00', '2024-12-18 00:00:00'),
+(7, 7, 107, '2024-12-19 00:01:00', '2024-12-19 08:00:00'),
+(8, 8, 108, '2024-12-20 08:00:00', '2024-12-20 16:00:00'),
+(9, 9, 109, '2024-12-21 16:00:00', '2024-12-21 00:01:00');
+INSERT INTO On_Call (nurse, block_floor, block_code, start, end)
+VALUES
+(10, 10, 110, '2024-12-22 00:00:00', '2024-12-22 08:00:00'),
+(11, 11, 111, '2024-12-23 08:00:00', '2024-12-23 16:00:00'),
+(12, 12, 112, '2024-12-24 16:00:00', '2024-12-24 00:01:00'),
+(13, 13, 113, '2024-12-25 00:00:00', '2024-12-25 08:01:00'),
+(14, 14, 114, '2024-12-26 08:00:00', '2024-12-26 16:00:00');
+
+-- Insert into Stays table
+INSERT INTO Stays (stay_id, patient, room, start, end)
+VALUES
+(4, '111-22-3333', 104, '2024-12-15 14:00:00', '2024-12-16 10:00:00'),
+(5, '444-55-6666', 105, '2024-12-16 08:00:00', '2024-12-16 12:00:00'),
+(6, '777-88-9999', 106, '2024-12-17 10:00:00', '2024-12-18 10:00:00'),
+(7, '888-99-0000', 107, '2024-12-18 10:00:00', '2024-12-19 14:00:00'),
+(8, '222-33-4444', 108, '2024-12-19 14:00:00', '2024-12-20 10:00:00'),
+(9, '333-44-5555', 109, '2024-12-20 10:00:00', '2024-12-21 12:00:00');
+INSERT INTO Stays (stay_id, patient, room, start, end)
+VALUES
+(10, '111-22-3333', 104, '2024-12-15 14:00:00', '2024-12-16 10:00:00'),
+(11, '444-55-6666', 105, '2024-12-16 08:00:00', '2024-12-16 12:00:00'),
+(12, '777-88-9999', 106, '2024-12-17 10:00:00', '2024-12-18 10:00:00'),
+(13, '888-99-0000', 107, '2024-12-18 10:00:00', '2024-12-19 14:00:00'),
+(14, '222-33-4444', 108, '2024-12-19 14:00:00', '2024-12-20 10:00:00'),
+(15, '333-44-5555', 109, '2024-12-20 10:00:00', '2024-12-21 12:00:00');
+
+-- Insert into Undergoes table
+INSERT INTO Undergoes (patient, process, stay, date, physician, assisting_nurse)
+VALUES
+('111-22-3333', 104, 4, '2024-12-15 15:00:00', 4, 4),
+('444-55-6666', 105, 5, '2024-12-16 11:00:00', 5, 5),
+('777-88-9999', 106, 6, '2024-12-17 12:00:00', 6, 6),
+('888-99-0000', 107, 7, '2024-12-18 13:00:00', 7, 7),
+('222-33-4444', 108, 8, '2024-12-19 14:00:00', 8, 8),
+('333-44-5555', 109, 9, '2024-12-20 15:00:00', 9, 9);
